@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>띄어쓰기 달인 - 초등 6학년</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap');
+        
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #fdf2f8;
+            background-image: radial-gradient(#fbcfe8 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow-x: hidden;
+        }
+
+        .pastel-card {
+            background-color: rgba(255, 255, 255, 0.95);
+            border: 4px solid #f9a8d4;
+            border-radius: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f472b6, #db2777);
+            transition: all 0.2s ease-in-out;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(219, 39, 119, 0.3);
+        }
+
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+        }
+
+        /* 나무 캐릭터 스타일 */
+        #tree-character {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 120px;
+            height: 120px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 40;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .tree-stage {
+            font-size: 3.5rem;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));
+            transition: all 0.5s ease;
+        }
+
+        .bounce {
+            animation: bounce 0.6s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+        }
+
+        .speech-bubble {
+            position: absolute;
+            bottom: 100%;
+            right: 0;
+            background: white;
+            padding: 8px 12px;
+            border-radius: 15px;
+            border: 2px solid #f9a8d4;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #db2777;
+            white-space: nowrap;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+        }
+
+        .speech-bubble.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 결과 화면 강조 */
+        .final-tree {
+            font-size: 8rem;
+            margin: 20px 0;
+            display: block;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- 나무 캐릭터 영역 -->
+    <div id="tree-character" class="hidden">
+        <div id="bubble" class="speech-bubble">쑥쑥 자라요!</div>
+        <div id="tree-emoji" class="tree-stage">🌱</div>
+    </div>
+
+    <div id="app" class="w-full max-w-2xl">
+        <!-- 시작 화면 -->
+        <div id="setup-screen" class="pastel-card p-8 text-center">
+            <h1 class="text-4xl font-extrabold text-pink-600 mb-6">✨ 띄어쓰기 달인 ✨</h1>
+            <p class="text-gray-600 mb-8 text-lg">문제를 맞히면 우측 하단의 나무가 자라나요!<br>정답을 맞혀 예쁜 꽃을 피워볼까요?</p>
+            
+            <div class="mb-8 max-w-xs mx-auto">
+                <label for="problem-count" class="block text-pink-500 mb-2 font-bold">도전할 문제 수 (최대 50)</label>
+                <input type="number" id="problem-count" min="1" max="50" value="10"
+                       class="w-full p-4 text-2xl text-center border-4 border-pink-100 rounded-2xl focus:border-pink-400 focus:outline-none">
+            </div>
+
+            <button onclick="startGame()" class="btn-primary text-white font-bold py-4 px-12 rounded-full text-xl shadow-lg">
+                도전 시작!
+            </button>
+        </div>
+
+        <!-- 게임 화면 -->
+        <div id="game-screen" class="pastel-card p-8 text-center hidden">
+            <header class="mb-8">
+                <h1 class="text-2xl font-extrabold text-pink-600 mb-2">띄어쓰기 연습</h1>
+                <div class="mt-4 flex justify-center gap-2">
+                    <span id="progress-text" class="px-4 py-1 bg-pink-100 text-pink-700 rounded-full text-sm font-bold">1 / 10</span>
+                </div>
+            </header>
+
+            <main>
+                <div class="bg-pink-50 rounded-xl p-6 mb-6">
+                    <p class="text-xs text-pink-400 mb-2 font-bold uppercase tracking-widest">Question</p>
+                    <p id="quiz-sentence" class="text-2xl font-bold text-gray-800 break-keep leading-relaxed"></p>
+                </div>
+
+                <div class="mb-6">
+                    <label for="user-input" class="block text-left text-gray-600 mb-2 font-semibold">정답을 입력하세요:</label>
+                    <input type="text" id="user-input" autocomplete="off"
+                           class="w-full p-4 text-xl border-2 border-pink-200 rounded-xl focus:border-pink-500 focus:outline-none transition-all"
+                           placeholder="띄어쓰기를 정확하게 해서 입력해 주세요.">
+                </div>
+
+                <button onclick="checkAnswer()" class="btn-primary text-white font-bold py-4 px-10 rounded-full text-xl w-full sm:w-auto shadow-md">
+                    정답 확인
+                </button>
+            </main>
+        </div>
+    </div>
+
+    <!-- 결과/해설 모달 -->
+    <div id="modal" class="hidden fixed inset-0 modal-overlay flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl text-center transform scale-95 transition-transform duration-300">
+            <div id="modal-icon" class="text-6xl mb-4"></div>
+            <h2 id="modal-title" class="text-2xl font-extrabold mb-2"></h2>
+            <p id="modal-desc" class="text-gray-600 mb-6"></p>
+            
+            <div id="explanation-box" class="hidden bg-pink-50 border-l-4 border-pink-400 p-4 text-left mb-6">
+                <p class="font-bold text-pink-800 mb-1">📖 띄어쓰기 원리</p>
+                <p id="explanation-text" class="text-sm text-gray-700 leading-relaxed"></p>
+            </div>
+
+            <button id="modal-btn" class="bg-gray-800 text-white font-bold py-3 px-8 rounded-full hover:bg-black transition-colors">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const allQuizData = [
+            { raw: "나는어제학교에서친구들과축구를했다", answer: "나는 어제 학교에서 친구들과 축구를 했다", explanation: "각 단어는 띄어 쓰는 것이 원칙이며, 조사는 앞말에 붙여 씁니다." },
+            { raw: "우리나라의수도는서울이며아름다운도시이다", answer: "우리나라의 수도는 서울이며 아름다운 도시이다", explanation: "'우리나라'는 한 단어로 굳어진 합성어이므로 붙여 씁니다." },
+            { raw: "아침에일찍일어나서책을읽는것은좋다", answer: "아침에 일찍 일어나서 책을 읽는 것은 좋다", explanation: "'것'은 의존 명사이므로 앞말과 띄어 써야 합니다." },
+            { raw: "네가원하는대로할수있는만큼해보렴", answer: "네가 원하는 대로 할 수 있는 만큼 해 보렴", explanation: "'대로', '수', '만큼'은 의존 명사이므로 띄어 씁니다." },
+            { raw: "선생님께서말씀하시기를공부를열심히하라고하셨다", answer: "선생님께서 말씀하시기를 공부를 열심히 하라고 하셨다", explanation: "'께서', '를', '라고' 등 조사는 붙여 씁니다." },
+            { raw: "민수야너는커서어떤사람이되고싶니", answer: "민수야 너는 커서 어떤 사람이 되고 싶니", explanation: "호격 조사 '야'는 붙이고, 관형어 '어떤'은 띄어 씁니다." },
+            { raw: "꽃이활짝피어있는정원이참아름답구나", answer: "꽃이 활짝 피어 있는 정원이 참 아름답구나", explanation: "보조 용언 '있는'은 띄어 쓰는 것이 원칙입니다." },
+            { raw: "그는키가전봇대만큼이나컸다", answer: "그는 키가 전봇대만큼이나 컸다", explanation: "체언 뒤의 '만큼'은 조사이므로 붙여 씁니다." },
+            { raw: "지구는태양주위를공전하며일년은삼백육십오일이다", answer: "지구는 태양 주위를 공전하며 일 년은 삼백육십오 일이다", explanation: "단위를 나타내는 명사는 띄어 씁니다." },
+            { raw: "어머니를도와드리는일은당연히해야할도리이다", answer: "어머니를 도와드리는 일은 당연히 해야 할 도리이다", explanation: "'도와드리다'는 한 단어로 취급합니다." },
+            { raw: "너뿐만아니라나도그사실을몰랐어", answer: "너뿐만 아니라 나도 그 사실을 몰랐어", explanation: "체언 뒤의 '뿐'은 조사이므로 붙여 씁니다." },
+            { raw: "내일비가온다면소풍이취소될지도모른다", answer: "내일 비가 온다면 소풍이 취소될지도 모른다", explanation: "'지도 모른다'는 구성에서 띄어쓰기에 주의하세요." },
+            { raw: "동생은우유를마시다가컵을깨뜨리고말았다", answer: "동생은 우유를 마시다가 컵을 깨뜨리고 말았다", explanation: "보조 용언 '말았다'는 앞말과 띄어 씁니다." },
+            { raw: "집을나온지세시간만에그를다시만났다", answer: "집을 나온 지 세 시간 만에 그를 다시 만났다", explanation: "시간의 경과를 나타내는 '지'와 '만'은 의존 명사입니다." },
+            { raw: "여름방학동안가족과함께제주도에갈예정이다", answer: "여름방학 동안 가족과 함께 제주도에 갈 예정이다", explanation: "'동안'은 명사이므로 앞말과 띄어 씁니다." },
+            { raw: "배가고파서밥을두그릇이나먹었다", answer: "배가 고파서 밥을 두 그릇이나 먹었다", explanation: "수사 '두'와 단위 명사 '그릇'은 띄어 씁니다." },
+            { raw: "아는것이힘이라는말을명심해야한다", answer: "아는 것이 힘이라는 말을 명심해야 한다", explanation: "의존 명사 '것'을 띄어 써야 문장이 정확해집니다." },
+            { raw: "그가떠난지벌써일년이라는시간이흘렀다", answer: "그가 떠난 지 벌써 일 년이라는 시간이 흘렀다", explanation: "시간 관련 의존 명사들은 띄어 쓰는 연습이 필요합니다." },
+            { raw: "어제산책은정말재미있어서밤새도록읽었다", answer: "어제 산 책은 정말 재미있어서 밤새도록 읽었다", explanation: "관형어 '산'과 명사 '책'은 별개의 단어입니다." },
+            { raw: "누구나할수있지만아무나하지는못한다", answer: "누구나 할 수 있지만 아무나 하지는 못한다", explanation: "'수'는 가장 자주 쓰이는 의존 명사 중 하나입니다." },
+            { raw: "사과배감등여러가지과일이바구니에담겨있다", answer: "사과 배 감 등 여러 가지 과일이 바구니에 담겨 있다", explanation: "'등', '가지'는 띄어 써야 하는 명사입니다." },
+            { raw: "어린이날에부모님과함께동물원에가기로했다", answer: "어린이날에 부모님과 함께 동물원에 가기로 했다", explanation: "'어린이날'은 공휴일 명칭으로 붙여 씁니다." },
+            { raw: "그를만난것은행운이었고우리는친구가되었다", answer: "그를 만난 것은 행운이었고 우리는 친구가 되었다", explanation: "'되었다' 앞의 보격 조사 '가'는 붙여 씁니다." },
+            { raw: "공부를열심히하면성적이오르는것은당연한결과이다", answer: "공부를 열심히 하면 성적이 오르는 것은 당연한 결과이다", explanation: "부사 '열심히'와 동사 '하면'을 띄어 씁니다." },
+            { raw: "그는한숨도자지못하고밤을꼬박새웠다", answer: "그는 한숨도 자지 못하고 밤을 꼬박 새웠다", explanation: "'못하다'가 부정의 보조 용언일 때 띄어쓰기에 유의합니다." },
+            { raw: "길가에핀코스모스가바람에흔들거리고있다", answer: "길가에 핀 코스모스가 바람에 흔들거리고 있다", explanation: "'길가'는 한 단어로 붙여 씁니다." },
+            { raw: "우리는어제보다더나은내일을위해노력한다", answer: "우리는 어제보다 더 나은 내일을 위해 노력한다", explanation: "조사 '보다'는 붙이고, 부사 '더'는 띄어 씁니다." },
+            { raw: "어디에가든지자신의역할을다하는사람이되어라", answer: "어디에 가든지 자신의 역할을 다하는 사람이 되어라", explanation: "어미 '-든지'는 앞말에 붙여 씁니다." },
+            { raw: "비가올듯말듯하더니결국하늘이맑아졌다", answer: "비가 올 듯 말 듯 하더니 결국 하늘이 맑아졌다", explanation: "의존 명사 '듯'은 띄어 쓰는 것이 기본입니다." },
+            { raw: "그는자기밖에모르는이기적인사람이다", answer: "그는 자기밖에 모르는 이기적인 사람이다", explanation: "'밖에'가 'only'의 뜻인 조사를 쓸 때는 붙여 씁니다." },
+            { raw: "십년전만해도이곳은작은시골마을이었다", answer: "십 년 전만 해도 이곳은 작은 시골 마을이었다", explanation: "'십 년 전'은 각각 단어이므로 띄어 씁니다." },
+            { raw: "책상위에책이몇권이나있는지모르겠다", answer: "책상 위에 책이 몇 권이나 있는지 모르겠다", explanation: "'몇'과 단위 명사 '권'은 띄어 씁니다." },
+            { raw: "친구에게빌려준연필을아직돌려받지못했다", answer: "친구에게 빌려준 연필을 아직 돌려받지 못했다", explanation: "'돌려받다'는 한 단어인 합성동사입니다." },
+            { raw: "할머니댁에가서맛있는음식을많이먹고왔다", answer: "할머니 댁에 가서 맛있는 음식을 많이 먹고 왔다", explanation: "'댁'은 명사이므로 앞말과 띄어 써야 합니다." },
+            { raw: "우리는서로돕고살아야하는이웃사촌이다", answer: "우리는 서로 돕고 살아야 하는 이웃사촌이다", explanation: "'이웃사촌'은 한 단어로 굳어진 말입니다." },
+            { raw: "구름너머로무지개가아름답게떠올랐다", answer: "구름 너머로 무지개가 아름답게 떠올랐다", explanation: "'너머'는 명사이므로 띄어 씁니다." },
+            { raw: "내가말한바와같이그는참성실한학생이다", answer: "내가 말한 바와 같이 그는 참 성실한 학생이다", explanation: "의존 명사 '바'는 앞말과 띄어 씁니다." },
+            { raw: "조금만더기다리면기차가지나갈것이다", answer: "조금만 더 기다리면 기차가 지나갈 것이다", explanation: "조사 '만'은 붙이고, 부사 '더'는 띄어 씁니다." },
+            { raw: "무슨일을하든지최선을다하는자세가필요하다", answer: "무슨 일을 하든지 최선을 다하는 자세가 필요하다", explanation: "관형사 '무슨'은 뒷말과 띄어 씁니다." },
+            { raw: "연을날리기위해넓은들판으로나갔다", answer: "연을 날리기 위해 넓은들판으로 나갔다", explanation: "'위해'는 '위하다'의 활용이므로 띄어 씁니다." },
+            { raw: "그의목소리는천둥소리처럼크게들렸다", answer: "그의 목소리는 천둥소리처럼 크게 들렸다", explanation: "조사 '처럼'은 앞말에 붙여 씁니다." },
+            { raw: "아름다운강산은우리모두가지켜야할유산이다", answer: "아름다운 강산은 우리 모두가 지켜야 할 유산이다", explanation: "'강산'은 한 단어이지만 '아름다운'과는 띄어 씁니다." },
+            { raw: "여기가어디인지알수없을정도로안개가자욱했다", answer: "여기가 어디인지 알 수 없을 정도로 안개가 자욱했다", explanation: "'정도'는 명사이므로 앞말과 띄어 씁니다." },
+            { raw: "그는자신이맡은바책임을다했다", answer: "그는 자신이 맡은 바 책임을 다했다", explanation: "'바'가 의존 명사로 쓰였을 때는 띄어 씁니다." },
+            { raw: "운동장에서뛰어노는아이들의얼굴에웃음꽃이피었다", answer: "운동장에서 뛰어노는 아이들의 얼굴에 웃음꽃이 피었다", explanation: "'뛰어놀다', '웃음꽃'은 합성어이므로 붙여 씁니다." },
+            { raw: "산책을하는도중에갑자기소나기가내렸다", answer: "산책을 하는 도중에 갑자기 소나기가 내렸다", explanation: "'도중'은 명사이므로 앞말과 띄어 씁니다." },
+            { raw: "그를도울수밖에없는상황이었다", answer: "그를 도울 수밖에 없는 상황이었다", explanation: "'-ㄹ 수밖에'에서 '수'는 의존명사, '밖에'는 조사입니다." },
+            { raw: "어떤어려움이있어도포기하지않을것이다", answer: "어떤 어려움이 있어도 포기하지 않을 것이다", explanation: "부정 보조 용언 '않다'는 띄어 써야 합니다." },
+            { raw: "우리는지구촌의일원으로서환경을보호해야한다", answer: "우리는 지구촌의 일원으로서 환경을 보호해야 한다", explanation: "자격을 나타내는 조사 '로서'는 앞말에 붙입니다." },
+            { raw: "하늘높이풍선이날아가고있다", answer: "하늘 높이 풍선이 날아가고 있다", explanation: "'높이'는 부사로 쓰였으므로 앞말과 띄어 씁니다." }
+        ];
+
+        let selectedQuizData = [];
+        let currentIndex = 0;
+        let solvedCount = 0;
+        
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const quizSentenceEl = document.getElementById('quiz-sentence');
+        const userInputEl = document.getElementById('user-input');
+        const progressTextEl = document.getElementById('progress-text');
+        const modal = document.getElementById('modal');
+        const modalIcon = document.getElementById('modal-icon');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const modalBtn = document.getElementById('modal-btn');
+        const explanationBox = document.getElementById('explanation-box');
+        const explanationText = document.getElementById('explanation-text');
+        
+        // 캐릭터 관련
+        const treeCharacter = document.getElementById('tree-character');
+        const treeEmoji = document.getElementById('tree-emoji');
+        const bubble = document.getElementById('bubble');
+
+        const treeStages = ["🌱", "🌿", "🪴", "🌳", "🌲", "🌸", "✨🌳✨"];
+
+        function startGame() {
+            const countInput = document.getElementById('problem-count');
+            let count = parseInt(countInput.value);
+
+            if (isNaN(count) || count < 1) count = 1;
+            if (count > 50) count = 50;
+
+            // 문제 랜덤 섞기
+            selectedQuizData = [...allQuizData]
+                .sort(() => Math.random() - 0.5)
+                .slice(0, count);
+
+            currentIndex = 0;
+            solvedCount = 0;
+            setupScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            treeCharacter.classList.remove('hidden');
+            
+            // 초기 상태로 나무 설정
+            treeEmoji.textContent = treeStages[0];
+            treeEmoji.style.transform = "scale(1)";
+            
+            updateTree(false); // 처음엔 말풍선 없이 업데이트
+            loadQuiz();
+        }
+
+        function loadQuiz() {
+            if (currentIndex >= selectedQuizData.length) {
+                showFinalResult();
+                return;
+            }
+            const currentQuiz = selectedQuizData[currentIndex];
+            quizSentenceEl.textContent = currentQuiz.raw;
+            userInputEl.value = '';
+            progressTextEl.textContent = `${currentIndex + 1} / ${selectedQuizData.length}`;
+            userInputEl.focus();
+        }
+
+        function updateTree(showBubble = true) {
+            const total = selectedQuizData.length;
+            const ratio = solvedCount / total;
+            
+            // 성장 단계 계산
+            let stageIndex = Math.floor(ratio * (treeStages.length - 1));
+            
+            // 문제를 다 풀었을 때만 마지막 단계(빛나는 나무)
+            if (solvedCount === total && total > 0) {
+                stageIndex = treeStages.length - 1;
+            }
+
+            treeEmoji.textContent = treeStages[stageIndex];
+            
+            // 애니메이션 효과
+            treeEmoji.classList.remove('bounce');
+            void treeEmoji.offsetWidth; // 리플로우 강제
+            treeEmoji.classList.add('bounce');
+
+            // 말풍선 효과
+            if (showBubble && solvedCount > 0) {
+                const messages = ["좋아요!", "쑥쑥 자라요!", "대단해요!", "우와!", "거의 다 왔어요!", "정답이에요!", "멋진 실력이에요!"];
+                bubble.textContent = messages[Math.floor(Math.random() * messages.length)];
+                bubble.classList.add('show');
+                setTimeout(() => bubble.classList.remove('show'), 2000);
+            }
+        }
+
+        function checkAnswer() {
+            const userVal = userInputEl.value.trim();
+            const correctVal = selectedQuizData[currentIndex].answer;
+
+            // 공백 제거 후 텍스트 자체 비교
+            const cleanUser = userVal.replace(/\s/g, '');
+            const cleanCorrect = correctVal.replace(/\s/g, '');
+
+            if (cleanUser !== cleanCorrect) {
+                showModal('wrong', '글자가 틀렸어요!', '오타가 없는지 확인해 보세요. 문장을 정확히 입력해야 합니다.');
+                return;
+            }
+
+            // 전체 문장(띄어쓰기 포함) 비교
+            if (userVal === correctVal) {
+                solvedCount++;
+                updateTree(true);
+                showModal('correct', '최고예요! 정답!', '완벽한 띄어쓰기입니다. 나무가 자라난 걸 확인해 보세요!', selectedQuizData[currentIndex].explanation);
+            } else {
+                showModal('wrong', '띄어쓰기가 틀렸어요!', '단어 사이를 다시 한번 잘 확인해 보세요. 띄어쓰기가 하나만 틀려도 정답이 아니에요.');
+            }
+        }
+
+        function showModal(type, title, desc, explanation = null) {
+            modal.classList.remove('hidden');
+            modalIcon.textContent = type === 'correct' ? '🌟' : '💡';
+            modalTitle.textContent = title;
+            modalTitle.className = `text-2xl font-extrabold mb-2 ${type === 'correct' ? 'text-pink-600' : 'text-orange-500'}`;
+            modalDesc.textContent = desc;
+
+            if (explanation) {
+                explanationBox.classList.remove('hidden');
+                explanationText.textContent = explanation;
+                modalBtn.textContent = '다음 문제로';
+                modalBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    currentIndex++;
+                    loadQuiz();
+                };
+            } else {
+                explanationBox.classList.add('hidden');
+                modalBtn.textContent = '다시 생각하기';
+                modalBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    userInputEl.focus();
+                };
+            }
+        }
+
+        function showFinalResult() {
+            treeCharacter.classList.add('hidden'); // 오른쪽 아래 작은 나무는 숨김
+            
+            gameScreen.innerHTML = `
+                <div class="py-10">
+                    <span class="final-tree">${treeStages[treeStages.length - 1]}</span>
+                    <h2 class="text-4xl font-black text-pink-600 mb-4">학습 완료!</h2>
+                    <p class="text-xl text-gray-700 mb-8">${selectedQuizData.length}문제를 모두 마스터하고<br>멋진 나무를 키워냈습니다!</p>
+                    <button onclick="location.reload()" class="btn-primary text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg">
+                        새로 시작하기
+                    </button>
+                </div>
+            `;
+        }
+
+        userInputEl.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') checkAnswer();
+        });
+    </script>
+</body>
+</html>
